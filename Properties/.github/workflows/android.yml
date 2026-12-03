@@ -1,0 +1,51 @@
+name: build-apk
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Android workload
+        run: dotnet workload install android
+
+      - name: Restore
+        run: dotnet restore PhysicsSandbox.csproj
+
+      - name: Publish
+        run: >
+          dotnet publish PhysicsSandbox.csproj
+          -c Release
+          -f net9.0-android
+          -p:AndroidPackageFormat=apk
+          -o out
+
+      - name: Collect APK
+        run: |
+          mkdir -p apk
+          find . -name "*-Signed.apk" -exec cp {} apk/ \;
+          find ./out -name "*.apk" -exec cp {} apk/ \;
+          ls -la apk/
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: physics-sandbox-apk
+          path: apk/*.apk
+          retention-days: 30
